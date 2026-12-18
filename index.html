@@ -5,108 +5,84 @@
 function segDist(px,py,a,b){let dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-a.x-dx*t,py-a.y-dy*t)}function ridgeDist(px,py,pts){let best=1e9;for(let i=1;i<pts.length;i++){let d=segDist(px,py,pts[i-1],pts[i]);if(d<best)best=d}return best}
 function river(x,y){let seen=new Set();for(let k=0;k<W*3&&inside(x,y);k++){let key=y*W+x;if(seen.has(key))break;seen.add(key);if(map[y][x]===0||map[y][x]===1||map[y][x]===2||map[y][x]===12)break;if(map[y][x]===8||map[y][x]===9||map[y][x]===7)map[y][x]=11;else map[y][x]=11;let best=null,bestH=height[y][x];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;let a=x+dx,b=y+dy;if(!inside(a,b))continue;let t=map[b][a];if(t===0||t===1||t===2||t===12){best=[a,b];bestH=-999;continue}if(t!==11&&height[b][a]<bestH-.006){bestH=height[b][a];best=[a,b]}}if(!best)break;if(bestH===-999)break;[x,y]=best}}
 function gen(){
-let continents=[];
-const count=3+ri(3);
-for(let i=0;i<count;i++){
- const angle=rand(0,Math.PI),major=rand(43,76),minor=rand(25,48);
- continents.push({x:rand(38,W-38),y:rand(30,H-30),rx:major,ry:minor,angle,phase:rand(0,6.28),seed:rand(0,900)});
-}
-function makeRange(q,startX,startY,angle,length,width,curvature){
- const pts=[];let x=startX,y=startY,dir=angle;
- const steps=Math.max(24,Math.floor(length/1.8));
- for(let k=0;k<=steps;k++){
-  const t=k/steps;
-  dir+=Math.sin(t*Math.PI*2+q.phase)*curvature*.035+rand(-.045,.045);
-  x+=Math.cos(dir)*1.8;y+=Math.sin(dir)*1.8;
-  const dx=x-q.x,dy=y-q.y,ca=Math.cos(q.angle),sa=Math.sin(q.angle);
-  const u=dx*ca+dy*sa,v=-dx*sa+dy*ca;
-  if((u*u)/(q.rx*q.rx*.94)+(v*v)/(q.ry*q.ry*.94)>1.12)break;
-  pts.push({x,y});
- }
- if(pts.length>9)ridges.push({pts,width,curve:curvature});
-}
-let ridges=[];
-for(const q of continents){
- const mainAngle=q.angle+rand(-.24,.24);
- const length=Math.min(q.rx,q.ry)*rand(2.0,2.65);
- const startX=q.x-Math.cos(mainAngle)*length*.42+rand(-3,3);
- const startY=q.y-Math.sin(mainAngle)*length*.42+rand(-3,3);
- makeRange(q,startX,startY,mainAngle,length,rand(3.8,5.8),rand(.7,1.4));
- for(let j=0;j<3+ri(3);j++){
-  const t=rand(.22,.82),side=Math.random()<.5?-1:1;
-  const bx=startX+Math.cos(mainAngle)*length*t*.72;
-  const by=startY+Math.sin(mainAngle)*length*t*.72;
-  makeRange(q,bx,by,mainAngle+side*rand(.48,.95),rand(15,34),rand(2.0,3.5),rand(.5,1.1));
- }
-}
+const mainland=[
+[63,18],[83,12],[105,16],[121,10],[143,17],[162,13],[181,20],[201,15],[219,23],[240,19],[258,29],[278,27],[295,39],[315,43],[331,58],[336,75],[326,91],[338,106],[329,122],[337,138],[323,151],[326,169],[309,181],[301,199],[283,213],[263,209],[245,220],[224,211],[205,220],[185,208],[165,216],[147,203],[128,208],[111,192],[91,194],[77,178],[59,172],[48,157],[34,149],[38,132],[25,118],[33,101],[25,83],[39,68],[40,49],[53,39],[52,27]
+];
+const islands=[
+[[20,137],[28,132],[34,138],[31,147],[24,150]],
+[[42,181],[50,178],[57,184],[53,191],[45,190]],
+[[314,190],[322,184],[331,190],[328,200],[318,202]],
+[[292,216],[301,211],[308,218],[303,225],[294,224]],
+[[345,117],[352,112],[358,118],[355,127],[348,128]]
+];
+const inlandSeas=[
+[[139,125],[151,116],[169,118],[184,126],[197,139],[192,153],[179,162],[160,161],[145,151],[137,138]],
+[[76,119],[87,114],[99,117],[106,127],[102,139],[90,143],[78,136]]
+];
+function inPoly(x,y,poly){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>y)!==(b[1]>y))&&(x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]))inside=!inside}return inside}
+function coastJitter(x,y){return noise(x*.8+17,y*.8-31)*.7+noise(x*1.9-53,y*1.9+11)*.3}
+const rangeDefs=[
+{pts:[[52,66],[68,58],[83,61],[99,55],[115,59],[131,51],[149,56],[164,50],[181,54]],width:5.8,snow:true},
+{pts:[[102,82],[119,77],[137,82],[154,74],[171,78],[188,72],[205,77],[222,70],[238,75]],width:6.5,snow:true},
+{pts:[[223,51],[239,47],[255,54],[269,50],[286,58],[302,54],[316,64]],width:5.2,snow:true},
+{pts:[[116,105],[129,112],[143,108],[158,116],[173,111],[188,119],[202,114],[218,122]],width:4.4,snow:false},
+{pts:[[158,169],[174,164],[190,171],[207,165],[224,172],[241,166],[257,174],[273,169]],width:5.8,snow:false},
+{pts:[[246,130],[260,124],[274,131],[289,125],[302,132],[315,127]],width:4.2,snow:false}
+];
+const ridges=rangeDefs.map(r=>({pts:r.pts.map(([x,y])=>({x,y})),width:r.width,snow:r.snow}));
 height=Array.from({length:H},()=>Array(W).fill(-1));
 map=Array.from({length:H},()=>Array(W).fill(0));
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){
- let land=-2;
- for(const q of continents){
-  const ca=Math.cos(q.angle),sa=Math.sin(q.angle),rx=x-q.x,ry=y-q.y;
-  let dx=(rx*ca+ry*sa)/q.rx,dy=(-rx*sa+ry*ca)/q.ry;
-  const angle=Math.atan2(dy,dx),radial=Math.hypot(dx,dy);
-  const broad=.115*Math.sin(angle*2+q.phase)+.09*Math.sin(angle*3-q.phase*1.4)+.065*Math.cos(angle*5+q.phase*.7);
-  const coves=.045*Math.sin(angle*9+q.seed)+.026*Math.cos(angle*13-q.seed*.4);
-  const warp=noise(x*.22+q.seed,y*.22-q.seed)*.045+noise(x*.51-q.seed,y*.51+q.seed)*.018;
-  const coast=1+broad+coves+warp;
-  land=Math.max(land,(coast-radial));
+ let land=inPoly(x,y,mainland);
+ if(!land)for(const p of islands)if(inPoly(x,y,p)){land=true;break}
+ if(land&&coastJitter(x,y)<-.93)land=false;
+ let water=false;
+ if(land)for(const sea of inlandSeas)if(inPoly(x,y,sea)){water=true;break}
+ if(!land||water){
+  let near=false;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(inPoly(x+dx,y+dy,mainland))near=true;
+  map[y][x]=near&&!water?1:0;height[y][x]=-.65;continue;
  }
- const fine=noise(x*1.7+37,y*1.7-19)*.018+noise(x*3.8-11,y*3.8+53)*.008;
- const base=land+fine;
- if(base<.025){height[y][x]=-.75+base;map[y][x]=base>-.105?1:0;continue}
- let ridge=0;
+ let ridge=0, snowyRidge=0;
  for(const r of ridges){
   const d=ridgeDist(x,y,r.pts);
-  const w=r.width*(.86+.14*Math.sin(x*.09+y*.07));
-  const strength=Math.exp(-(d*d)/(w*w*1.65));
+  const strength=Math.exp(-(d*d)/(r.width*r.width*1.55));
   if(strength>ridge)ridge=strength;
+  if(r.snow&&strength>snowyRidge)snowyRidge=strength;
  }
- const inland=Math.max(0,Math.min(1,base/.38));
- const elevation=base*.66+ridge*.78+noise(x+91,y-37)*.035;
- height[y][x]=elevation;
  const latitude=Math.abs(y-H/2)/(H/2);
  const moisture=noise(x+280,y+130)+noise(x*.7-60,y*.7+20)*.18;
- const temperature=1-latitude*.82-elevation*.42;
- if(ridge>.56&&elevation>.57)map[y][x]=(temperature<.43||elevation>.91)?9:8;
- else if(ridge>.17||elevation>.68)map[y][x]=7;
- else if(temperature<.12&&elevation>.24)map[y][x]=9;
- else if(moisture<-.88&&latitude<.76)map[y][x]=10;
+ const elevation=.19+ridge*.78+noise(x+91,y-37)*.025;
+ height[y][x]=elevation;
+ const temperature=1-latitude*.92-elevation*.42;
+ if(ridge>.47){
+  map[y][x]=(snowyRidge>.43&&(y<91||elevation>.87))?9:8;
+ }else if(ridge>.16)map[y][x]=7;
+ else if(temperature<.08&&elevation>.3&&ridge>.12)map[y][x]=9;
+ else if((moisture<-.78&&y>105)|| (moisture<-.95&&y>85))map[y][x]=10;
  else if(moisture>.82)map[y][x]=6;
- else if(moisture>.25)map[y][x]=5;
+ else if(moisture>.24)map[y][x]=5;
  else if(moisture>-.34)map[y][x]=4;
  else map[y][x]=3;
 }
 for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(map[y][x]===1){
- let near=false;
- for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(inside(x+dx,y+dy)&&height[y+dy][x+dx]>.12)near=true;
- if(!near)map[y][x]=0;
-}
-for(let i=0;i<25;i++){
- const lx=ri(W),ly=ri(H);
- if(map[ly][lx]<=2||height[ly][lx]<.19||height[ly][lx]>.72)continue;
- let coast=false;
- for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++)if(inside(lx+dx,ly+dy)&&map[ly+dy][lx+dx]<=2)coast=true;
- if(coast)continue;
- const rx=rand(1.8,4.1),ry=rand(1.3,3.0);
- for(let yy=Math.max(0,Math.floor(ly-ry-1));yy<=Math.min(H-1,Math.ceil(ly+ry+1));yy++)
- for(let xx=Math.max(0,Math.floor(lx-rx-1));xx<=Math.min(W-1,Math.ceil(lx+rx+1));xx++){
-  const d=((xx-lx)/rx)**2+((yy-ly)/ry)**2;
-  if(d<1+noise(xx+lx,yy+ly)*.035&&map[yy][xx]>2&&map[yy][xx]!==12)map[yy][xx]=12;
- }
+ let nearLand=false;
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(inside(x+dx,y+dy)&&map[y+dy][x+dx]>1)nearLand=true;
+ if(!nearLand)map[y][x]=0;
 }
 let sources=[];
-for(let y=4;y<H-4;y++)for(let x=4;x<W-4;x++)if((map[y][x]===8||map[y][x]===9)&&Math.random()<.035)sources.push([x,y]);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(map[y][x]===8||map[y][x]===9){
+ if(Math.random()<.012)sources.push([x,y]);
+}
 sources.sort(()=>Math.random()-.5);
-for(let i=0;i<Math.min(15,sources.length);i++)river(...sources[i]);
+for(let i=0;i<Math.min(11,sources.length);i++)river(...sources[i]);
 people=[];nations=[];year=1;
 for(let i=0;i<8;i++){
  let x,y,k=0;
- do{x=ri(W);y=ri(H)}while((!pass(map[y][x])||people.some(p=>Math.abs(p.x-x)<9&&Math.abs(p.y-y)<9))&&++k<900);
+ do{x=ri(W);y=ri(H)}while((!pass(map[y][x])||people.some(p=>Math.abs(p.x-x)<9&&Math.abs(p.y-y)<9))&&++k<1500);
  nations.push({id:i,name:['青岚','赤原','金河','苍月','白石','南星','云川','林海'][i],color:nc[i]});
  for(let j=0;j<9;j++)people.push({x:x+rand(-2,2),y:y+rand(-2,2),nation:i,age:rand(16,45),life:rand(65,95)});
 }
-cx=cy=0;zoom=1;toast('新世界已生成：重塑大陆、山系与雪线');
+cx=cy=0;zoom=1;toast('泰拉大陆地图已载入');
 }
 function resize(){let r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);c.width=r.width*d;c.height=r.height*d;g.setTransform(d,0,0,d,0,0)}function trans(){let r=c.getBoundingClientRect(),s=Math.min(r.width/(W*T),r.height/(H*T))*zoom;return{s,z:T*s,x:(r.width-W*T*s)/2+cx,y:(r.height-H*T*s)/2+cy}}function tile(x,y,o,z,t){const a=o.x+x*z,b=o.y+y*z;g.fillStyle=col[t];g.fillRect(a,b,z+.6,z+.6)}function draw(){let r=c.getBoundingClientRect(),w=r.width,h=r.height;g.clearRect(0,0,w,h);g.fillStyle='#14251d';g.fillRect(0,0,w,h);let o=trans(),x0=Math.max(0,Math.floor(-o.x/o.z)-1),x1=Math.min(W,Math.ceil((w-o.x)/o.z)+1),y0=Math.max(0,Math.floor(-o.y/o.z)-1),y1=Math.min(H,Math.ceil((h-o.y)/o.z)+1);for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)tile(x,y,o,o.z,map[y][x]);for(let p of people){g.fillStyle=nations[p.nation]?.color||'#eee';g.fillRect(o.x+p.x*o.z+o.z*.25,o.y+p.y*o.z+o.z*.15,Math.max(2,o.z*.5),Math.max(2,o.z*.65))}document.getElementById('pop').textContent='人口 '+people.length;document.getElementById('nations').textContent='国家 '+nations.filter(n=>people.some(p=>p.nation===n.id)).length;document.getElementById('year').textContent='第 '+year+' 年'}function tick(){for(let p of [...people]){p.age+=.025*speed;if(p.age>p.life){people.splice(people.indexOf(p),1);continue}if(Math.random()<.12*speed){let x=Math.max(0,Math.min(W-1,Math.round(p.x+ri(3)-1))),y=Math.max(0,Math.min(H-1,Math.round(p.y+ri(3)-1)));if(pass(map[y][x])){p.x=x;p.y=y}}if(p.age>18&&p.age<42&&people.length<1800&&Math.random()<.0009*speed&&people.filter(q=>q.nation===p.nation).length<400)people.push({x:p.x,y:p.y,nation:p.nation,age:0,life:rand(65,95)})}if(Math.random()<.025*speed)year++}function act(x,y){if(!inside(x,y))return;if(tab==='terrain'){map[y][x]=chosen;return}if(tool==='human'){if(!pass(map[y][x]))return toast('该地形不可通行');people.push({x,y,nation:0,age:20,life:80})}else if(tool==='kingdom'){if(!pass(map[y][x]))return toast('国家必须建立在可通行地形');let id=nations.length;nations.push({id,name:'新国'+id,color:nc[id%nc.length]});for(let i=0;i<5;i++)people.push({x:x+ri(3)-1,y:y+ri(3)-1,nation:id,age:20,life:80})}else if(tool==='erase')people=people.filter(p=>Math.abs(p.x-x)+Math.abs(p.y-y)>1);else{let p=people.find(p=>Math.round(p.x)===x&&Math.round(p.y)===y);toast(p?(nations[p.nation]?.name||'无国籍')+' · '+Math.floor(p.age)+'岁':'地形：'+labels[map[y][x]]+(pass(map[y][x])?'':' · 不可通行'))}}c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cy,m:false}});c.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.m=true;if(drag.m){cx=drag.cx+dx;cy=drag.cy+dy}});c.addEventListener('pointerup',e=>{if(drag&&!drag.m){let o=trans(),x=Math.floor((e.clientX-c.getBoundingClientRect().left-o.x)/o.s),y=Math.floor((e.clientY-c.getBoundingClientRect().top-o.y)/o.s);act(x,y)}drag=null});c.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.5,Math.min(4,zoom*(e.deltaY<0?1.12:.89)))},{passive:false});document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});document.querySelectorAll('[data-terrain]').forEach(b=>b.onclick=()=>{chosen=+b.dataset.terrain;document.querySelectorAll('[data-terrain]').forEach(x=>x.classList.toggle('active',x===b));toast('地形画笔：'+labels[chosen]+'，可在地图上连续绘制')});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('tools').style.display=tab==='tools'?'flex':'none';document.getElementById('terrainPanel').classList.toggle('open',tab==='terrain')});document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶ 继续':'Ⅱ 暂停'};document.getElementById('speed').onchange=e=>speed=+e.target.value;document.getElementById('newworld').onclick=()=>{if(confirm('生成新世界？当前世界将被重置。'))gen()};window.addEventListener('resize',resize);resize();gen();requestAnimationFrame(function frame(t){let dt=Math.min(100,t-last);last=t;if(!paused){acc+=dt*speed;while(acc>180){tick();acc-=180}}draw();requestAnimationFrame(frame)});if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))})();</script></body></html>
