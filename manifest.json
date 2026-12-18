@@ -1,0 +1,10 @@
+{
+  "name": "万国沙盒",
+  "short_name": "万国沙盒",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111a16",
+  "theme_color": "#18251e",
+  "description": "WorldBox 风格的人类文明像素沙盒"
+}
