@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#18251e"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json"><title>万国沙盒</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111a16;color:#e9f0e7;font:14px system-ui,-apple-system,sans-serif;overflow:hidden}.app{height:100dvh;display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#1b2a21;border-bottom:1px solid #34483a}.brand{font-weight:800;font-size:18px;letter-spacing:1px}.stats{margin-left:auto;display:flex;gap:12px;font-size:12px;color:#c6d5c6}.world{position:relative;flex:1;min-height:0;background:#101713;overflow:hidden}canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}.panel{display:flex;flex-wrap:wrap;gap:7px;padding:9px;background:#1b2a21;border-top:1px solid #34483a;justify-content:center}.panel button,.top button{background:#2c4032;color:#eaf3e8;border:1px solid #49624e;border-radius:8px;padding:9px 12px;font-weight:600}.panel button.active{background:#71934e;border-color:#b6d58a;color:#10180f}.panel button:active,.top button:active{transform:scale(.97)}.hint{position:absolute;left:10px;top:10px;background:#101a15d9;border:1px solid #526b55;border-radius:8px;padding:7px 9px;color:#dce8d8;font-size:11px;pointer-events:none}.legend{position:absolute;right:10px;top:10px;background:#101a15d9;border:1px solid #526b55;border-radius:8px;padding:7px 9px;font-size:11px;pointer-events:none}.bottom{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:#142019;color:#aebfac;font-size:11px}.bottom select{background:#2c4032;color:white;border:1px solid #49624e;border-radius:6px;padding:5px}.toast{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#d7e8c8;color:#18251e;padding:8px 14px;border-radius:20px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}@media(min-width:800px){.app{max-width:1200px;margin:auto;height:100dvh}.panel{padding:12px}.panel button{padding:10px 18px}}
+</style></head>
+<body><div class="app">
+<header class="top"><div class="brand">🌍 万国沙盒</div><div class="stats"><span id="pop">人口 0</span><span id="nations">国家 0</span><span id="year">第 1 年</span></div><button id="pause">Ⅱ 暂停</button></header>
+<main class="world"><canvas id="game"></canvas><div class="hint">拖动移动地图 · 双指/滚轮缩放</div><div class="legend">🟩 平原　🟫 高地　🟦 海洋<br>👤 人类　■ 国家领土</div><div id="toast" class="toast"></div></main>
+<section class="panel" id="tools"><button data-tool="inspect" class="active">👆 查看</button><button data-tool="human">👤 放置人类</button><button data-tool="kingdom">👑 建立国家</button><button data-tool="forest">🌲 森林</button><button data-tool="water">🌊 水域</button><button data-tool="erase">🧹 清除</button><button id="newworld">✨ 新世界</button></section>
+<footer class="bottom"><span>万国沙盒 · 原型 0.1</span><span>模拟速度 <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></span></footer>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),W=120,H=78,T=12;
+let terrain=[],trees=[],people=[],nations=[],year=1,paused=false,tool='inspect',speed=1,camX=0,camY=0,zoom=1,drag=null,last=0,acc=0;
+const colors=['#d96c55','#e4b84f','#6d9bd0','#aa83c9','#d17caa','#65b7a1','#b4a66a','#8da5b0'];
+const rand=(a,b)=>Math.random()*(b-a)+a,ri=(n)=>Math.floor(Math.random()*n),inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1300)}
+function gen(){terrain=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>{let v=Math.sin(x*.12)+Math.cos(y*.15)+Math.sin((x+y)*.07)+rand(-.65,.65);return v<-.55?0:v>.95?2:1}));trees=Array.from({length:H},()=>Array(W).fill(0));for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(terrain[y][x]===1&&Math.random()<.09)trees[y][x]=1;people=[];nations=[];year=1;
+for(let i=0;i<8;i++){let x,y,tries=0;do{x=ri(W);y=ri(H);tries++}while((terrain[y][x]===0||people.some(p=>Math.abs(p.x-x)<7&&Math.abs(p.y-y)<7))&&tries<500);let n={id:i,name:['青岚','赤原','金河','苍月','白石','南星','云川','林海'][i],color:colors[i],x,y,pop:0};nations.push(n);for(let j=0;j<8;j++)people.push({x:x+rand(-2,2),y:y+rand(-2,2),nation:i,age:rand(16,45),life:rand(65,95)})}
+camX=0;camY=0;zoom=1;toast('新世界已生成')}
+function resize(){let r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);ctx.setTransform(d,0,0,d,0,0)}
+function screenToWorld(px,py){let r=canvas.getBoundingClientRect(),cw=r.width,ch=r.height,scale=Math.min(cw/(W*T),ch/(H*T))*zoom;let ox=(cw-W*T*scale)/2+camX,oy=(ch-H*T*scale)/2+camY;return{x:Math.floor((px-ox)/scale/T),y:Math.floor((py-oy)/scale/T)}}
+function draw(){let r=canvas.getBoundingClientRect(),cw=r.width,ch=r.height;ctx.clearRect(0,0,cw,ch);ctx.fillStyle='#14251d';ctx.fillRect(0,0,cw,ch);let scale=Math.min(cw/(W*T),ch/(H*T))*zoom,ox=(cw-W*T*scale)/2+camX,oy=(ch-H*T*scale)/2+camY,sz=T*scale;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let t=terrain[y][x];ctx.fillStyle=t===0?'#397eaa':t===2?'#8b8062':trees[y][x]?'#3c7846':'#79a957';ctx.fillRect(ox+x*sz,oy+y*sz,sz+.5,sz+.5);if(t===2){ctx.fillStyle='#a69a78';ctx.fillRect(ox+x*sz+sz*.25,oy+y*sz+sz*.25,sz*.45,sz*.3)}}
+for(let p of people){let n=nations[p.nation];ctx.fillStyle=n?n.color:'#eee';ctx.fillRect(ox+p.x*sz+sz*.25,oy+p.y*sz+sz*.15,Math.max(2,sz*.5),Math.max(2,sz*.65))}
+ctx.strokeStyle='#ffffff22';ctx.lineWidth=1;for(let n of nations){let c=people.filter(p=>p.nation===n.id);if(!c.length)continue;let cx=c.reduce((a,p)=>a+p.x,0)/c.length,cy=c.reduce((a,p)=>a+p.y,0)/c.length;ctx.fillStyle=n.color;ctx.font='bold '+Math.max(9,sz*1.1)+'px system-ui';ctx.fillText(n.name,ox+cx*sz,oy+cy*sz-sz*.5)}
+document.getElementById('pop').textContent='人口 '+people.length;document.getElementById('nations').textContent='国家 '+nations.filter(n=>people.some(p=>p.nation===n.id)).length;document.getElementById('year').textContent='第 '+year+' 年'}
+function tick(){if(paused)return;for(const p of [...people]){p.age+=.025*speed;if(p.age>p.life){let i=people.indexOf(p);if(i>=0)people.splice(i,1);continue}if(Math.random()<.12*speed){let dx=ri(3)-1,dy=ri(3)-1,nx=Math.max(0,Math.min(W-1,Math.round(p.x+dx))),ny=Math.max(0,Math.min(H-1,Math.round(p.y+dy)));if(terrain[ny][nx]!==0){p.x=nx;p.y=ny}}if(p.age>18&&p.age<42&&people.length<1800&&Math.random()<.0009*speed&&people.filter(q=>q.nation===p.nation).length<400)people.push({x:p.x,y:p.y,nation:p.nation,age:0,life:rand(65,95)})}
+if(Math.random()<.008*speed){let alive=nations.filter(n=>people.some(p=>p.nation===n.id));if(alive.length>1){let a=alive[ri(alive.length)],b=alive[ri(alive.length)];if(a!==b){let target=people.find(p=>p.nation===b.id);if(target){people.splice(people.indexOf(target),1);if(Math.random()<.25){let survivor=people.find(p=>p.nation===a.id);if(survivor)survivor.x=target.x}}}}}
+if(Math.random()<.025*speed)year++}
+function frame(t){let dt=Math.min(100,t-last);last=t;if(!paused){acc+=dt*speed;while(acc>180){tick();acc-=180}}draw();requestAnimationFrame(frame)}
+function act(x,y){if(!inside(x,y))return;switch(tool){case'human':people.push({x,y,nation:0,age:rand(18,35),life:rand(65,95)});toast('已放置人类');break;case'kingdom':{let id=nations.length,n={id,name:'新国'+(id-7),color:colors[id%colors.length],x,y};nations.push(n);for(let i=0;i<5;i++)people.push({x:x+ri(3)-1,y:y+ri(3)-1,nation:id,age:rand(18,35),life:rand(65,95)});toast('新国家建立');break}case'forest':if(terrain[y][x]!==0)trees[y][x]=1;break;case'water':terrain[y][x]=0;trees[y][x]=0;break;case'erase':people=people.filter(p=>Math.abs(p.x-x)+Math.abs(p.y-y)>1);trees[y][x]=0;break;default:{let p=people.find(p=>Math.round(p.x)===x&&Math.round(p.y)===y);let n=p&&nations[p.nation];toast(p?(n?n.name:'无国籍')+' · '+Math.floor(p.age)+'岁':'地块：'+(terrain[y][x]===0?'海洋':terrain[y][x]===2?'高地':'平原'))}}}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:camX,cy:camY,moved:false};});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(drag.moved){camX=drag.cx+dx;camY=drag.cy+dy}});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){let r=canvas.getBoundingClientRect(),p=screenToWorld(e.clientX-r.left,e.clientY-r.top);act(p.x,p.y)}drag=null});
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.55,Math.min(3,zoom*(e.deltaY<0?1.12:.89)))},{passive:false});
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'▶ 继续':'Ⅱ 暂停'};
+document.getElementById('speed').onchange=e=>speed=+e.target.value;
+document.getElementById('newworld').onclick=()=>{if(confirm('生成新世界？当前世界将被重置。'))gen()};
+window.addEventListener('resize',resize);resize();gen();requestAnimationFrame(frame);
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+})();
+</script></body></html>
